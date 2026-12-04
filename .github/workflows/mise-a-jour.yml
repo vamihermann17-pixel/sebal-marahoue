@@ -1,0 +1,77 @@
+name: Mise à jour de l'ET SEBAL
+
+on:
+  schedule:
+    - cron: "0 7 14 * *"   # le 14 de chaque mois à 7 h UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  sebal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      # Aucune clé : Landsat (Planetary Computer) et NASA POWER sont en accès libre.
+      # Sur un simple push, on ne recalcule que si aucune donnée n'existe encore.
+      - name: Calculer l'ET (SEBAL)
+        if: github.event_name != 'push' || hashFiles('docs/sebal_marahoue.json') == ''
+        id: calcul
+        continue-on-error: true
+        working-directory: scripts
+        env:
+          OUTDIR: ../docs
+        run: |
+          for essai in 1 2 3; do
+            python sebal_marahoue.py && exit 0
+            echo "Échec de l'essai $essai, nouvel essai dans 120 s"; sleep 120
+          done
+          exit 1
+
+      - name: Enregistrer les nouvelles données
+        if: steps.calcul.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/*.json docs/*.csv scripts/cache_sebal
+          git diff --cached --quiet || git commit -m "ET SEBAL jusqu'au $(python -c "import json;print(json.load(open('docs/resume_sebal.json'))['date'])")"
+          git push
+
+      - name: Signaler l'échec du calcul
+        if: steps.calcul.outcome == 'failure'
+        run: echo "::warning::Le calcul SEBAL a échoué ; la page garde les données précédentes."
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+
+  publication:
+    needs: sebal
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4

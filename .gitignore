@@ -1,0 +1,6 @@
+__pycache__/
+scripts/log*.txt
+scripts/cache_sebal_60m/
+article/
+article_comparatif/
+scripts/cache_sebal/*.tmp.npz

@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Évapotranspiration en Marahoué (SEBAL)</title>
+<meta name="description" content="Évapotranspiration réelle journalière à 60 m (SEBAL, Landsat 8/9) sur la Marahoué (Côte d'Ivoire), mise à jour chaque mois.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Mise en page : bandeau de commandes, tuiles du dernier mois, carte + surfaces, série mensuelle, saisons, notice. */
+:root{
+  --bg:#f5f6f0; --surface:#ffffff; --ink:#1d2a22; --muted:#5d6b61; --line:#dfe3d8;
+  --paddy:#2f6b45; --paddy-soft:#d7e8dc; --laterite:#b4532a; --water:#2a6f97; --ochre:#c28a14;
+  --good:#2f7d4a; --warn:#b07a0c; --bad:#b33a2b;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121814; --surface:#1a221d; --ink:#e4ebe5; --muted:#9aa89e; --line:#2c3830;
+  --paddy:#6cbf8a; --paddy-soft:#23402e; --laterite:#e0835a; --water:#6fb3d9; --ochre:#e2b64a;
+  --good:#6cc48a; --warn:#e0b04a; --bad:#ef7a68; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121814; --surface:#1a221d; --ink:#e4ebe5; --muted:#9aa89e; --line:#2c3830;
+  --paddy:#6cbf8a; --paddy-soft:#23402e; --laterite:#e0835a; --water:#6fb3d9; --ochre:#e2b64a;
+  --good:#6cc48a; --warn:#e0b04a; --bad:#ef7a68; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1120px;margin:0 auto;display:grid;gap:22px}
+h1,h2{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(1.6rem,3.6vw,2.3rem);font-weight:700}
+h2{font-size:1.2rem;font-weight:700}
+.eyebrow{font:500 .72rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+p{margin:0}
+.muted{color:var(--muted)}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+header{display:grid;gap:8px}
+header .sub{max-width:72ch;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:end;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.ctl{display:grid;gap:6px;min-width:0}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:500 .9rem var(--f-body);border:0;background:transparent;color:var(--ink);padding:7px 14px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--paddy);color:var(--surface)}
+.seg button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--water);outline-offset:2px}
+input[type=range]{width:220px;max-width:100%;accent-color:var(--paddy)}
+select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%}
+.verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:4px;align-content:start}
+.tile .big{font:700 1.6rem/1.1 var(--f-display)}
+.tile .small{font-size:.85rem;color:var(--muted)}
+.pill{display:inline-block;font:600 .75rem/1 var(--f-body);padding:5px 9px;border-radius:99px;width:max-content}
+.pill.good{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+section.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:12px;min-width:0;align-content:start}
+.panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;align-items:baseline}
+.panel-head p{max-width:72ch}
+.chart{width:100%;overflow-x:auto}
+.chart svg{display:block;width:100%;height:auto;min-width:560px}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
+@media (max-width:820px){.two{grid-template-columns:1fr}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.82rem;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;border:1px solid color-mix(in srgb,var(--ink) 20%,transparent)}
+.ramp{display:grid;gap:4px;font-size:.8rem;color:var(--muted);max-width:360px}
+.ramp .bar{height:10px;border-radius:3px;margin:0;width:100%}
+.ramp .ticks{display:flex;justify-content:space-between}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font:500 .75rem var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td{font-variant-numeric:tabular-nums}
+.bar{display:inline-block;height:8px;border-radius:2px;background:var(--paddy);vertical-align:middle;margin-left:8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:0}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font:500 .8rem/1.4 var(--f-body);padding:6px 9px;border-radius:6px;z-index:5;max-width:260px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.notes h3{font:600 .95rem var(--f-body);margin:0 0 6px}
+.notes ul,.notes ol{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.9rem}
+.small{font-size:.86rem}
+a{color:var(--water)}
+.mapbox{position:relative;display:grid;justify-items:center}
+.mapbox canvas{display:block;width:100%;max-width:440px;height:auto;cursor:crosshair;touch-action:pinch-zoom}
+.err{color:var(--bad)}
+.vh{font:600 .95rem var(--f-body);margin:0 0 4px}
+#validation td:first-child{white-space:normal}
+.state{padding:28px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Marahoué, Côte d'Ivoire · SEBAL · Landsat 8/9 · 60 m</span>
+    <h1>Évapotranspiration réelle en Marahoué</h1>
+    <p class="sub">Eau évaporée par le sol et transpirée par la végétation, en millimètres par jour, estimée par le modèle de bilan d'énergie SEBAL (Bastiaanssen et al., 1998) à chaque passage Landsat dégagé depuis 2013. Calcul automatique chaque mois (GitHub Actions), sans compte, avec les images Landsat du Planetary Computer et la météo NASA POWER.</p>
+  </header>
+
+  <div id="etat" class="state">Chargement des données…</div>
+
+  <div id="app" hidden style="display:grid;gap:22px">
+    <div class="controls" role="group" aria-label="Réglages">
+      <div class="ctl">
+        <label class="eyebrow" for="modeSel">Carte</label>
+        <select id="modeSel">
+          <option value="date">Une date Landsat</option>
+          <option value="saison">Saison sèche (médiane nov.–avr.)</option>
+          <option value="clim">Saison sèche, toutes années</option>
+        </select>
+      </div>
+      <div class="ctl" id="varCtl">
+        <span class="eyebrow">Variable</span>
+        <div class="seg" id="varSeg">
+          <button type="button" data-k="et" aria-pressed="true">ET (mm/j)</button>
+          <button type="button" data-k="ef" aria-pressed="false">Fraction évaporative</button>
+          <button type="button" data-k="ndvi" aria-pressed="false">NDVI</button>
+          <button type="button" data-k="lst" aria-pressed="false">LST (°C)</button>
+        </div>
+      </div>
+      <div class="ctl" id="dateCtl">
+        <label class="eyebrow" for="dateSel">Date / saison</label>
+        <select id="dateSel"></select>
+      </div>
+      <div class="ctl">
+        <span class="eyebrow">Données</span>
+        <span class="num small" id="srcInfo"></span>
+      </div>
+    </div>
+
+    <div class="verdict" id="verdict"></div>
+
+    <div class="two">
+      <section class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow" id="mapEyebrow">Carte · pixels de 240 m (moyenne des pixels de 60 m)</span><h2 id="mapTitle">Carte</h2></div>
+        </div>
+        <div class="mapbox"><canvas id="map" tabindex="0" aria-label="Carte de la Marahoué"></canvas></div>
+        <div id="mapLegend"></div>
+        <p class="small muted" id="mapNote">Blanc : nuages, ombres ou hors région. Survolez la carte pour lire la valeur.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">Moyenne de la région, par saison sèche</span><h2>Saisons sèches</h2></div>
+        </div>
+        <p class="muted small">Médiane des cartes de novembre (année précédente) à avril. La saison « 2023–2024 » va de nov. 2023 à avr. 2024.</p>
+        <div style="overflow-x:auto"><table id="saisonTbl"></table></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div><span class="eyebrow">Moyenne de la Marahoué à chaque date</span><h2>Série depuis 2013</h2></div>
+      </div>
+      <p class="muted small">Points : ET moyenne SEBAL de la partie dégagée (trait : 10e–90e percentile des pixels). Croix : ETo FAO-56 du même jour (NASA POWER). Presque toutes les dates sont en saison sèche : les nuages de la saison des pluies masquent la région. Cliquez sur une date récente pour l'afficher.</p>
+      <div class="chart" id="serieChart"></div>
+      <div class="legend" id="serieLegend"></div>
+    </section>
+
+    <div class="two">
+      <section class="panel">
+        <div class="panel-head"><div><span class="eyebrow">Échantillonnage</span><h2>Dates exploitables par mois</h2></div></div>
+        <div style="overflow-x:auto"><table id="moisTbl"></table></div>
+      </section>
+      <section class="panel" id="validation">
+        <div class="panel-head"><div><span class="eyebrow">Validation</span><h2>Comparaison avec FAO WaPOR v3</h2></div></div>
+        <div id="valBox"><p class="muted small">Résumé de validation non disponible.</p></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="notes">
+        <div><h3>Méthode</h3><ul>
+          <li>Landsat 8/9 Collection 2 niveau 2 : réflectances de surface et température de surface (bande 10).</li>
+          <li>Albédo (Liang, 2001), NDVI, SAVI, LAI ; émissivité ; rayonnement net ; flux de chaleur dans le sol.</li>
+          <li>Chaleur sensible H calée par un pixel froid (végétation dense et fraîche, H = 0) et un pixel chaud (sol nu ou brûlé, LE = 0), choisis automatiquement par percentiles ; correction de stabilité itérative.</li>
+          <li>ET journalière = fraction évaporative × rayonnement net journalier (Bastiaanssen, 2000).</li>
+        </ul></div>
+        <div><h3>Limites</h3><ul>
+          <li>Peu ou pas d'images de mai à octobre (nuages) : pas de bilan annuel.</li>
+          <li>Météo d'un seul point NASA POWER (0,5°) pour toute la région.</li>
+          <li>Les ancrages automatiques peuvent se tromper (brume d'harmattan, nuages non masqués) : les dates à faible contraste thermique (&lt; 6 K) sont écartées.</li>
+          <li>Pas de mesure de flux au sol dans la région : la comparaison avec WaPOR est une inter-comparaison de modèles, pas une validation absolue.</li>
+        </ul></div>
+        <div><h3>Sources</h3><ul>
+          <li>USGS Landsat C2 L2 via Microsoft Planetary Computer ; NASA POWER ; FAO WaPOR v3 ; ESA WorldCover v200 ; limites geoBoundaries ; parc national : © OpenStreetMap.</li>
+          <li>Code : <a href="https://github.com/vamihermann17-pixel/sebal-marahoue">dépôt sebal-marahoue</a> · série : <a href="serie_sebal_marahoue.csv">CSV</a>.</li>
+        </ul></div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script>
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+const PAL={et:["#8c2d04","#d95f0e","#fe9929","#fed98e","#d9f0a3","#78c679","#238443","#004529","#08306b"],
+  ef:["#8c510a","#d8b365","#f6e8c3","#c7eae5","#5ab4ac","#01665e"],
+  ndvi:["#a6611a","#dfc27d","#f5f5f5","#80cdc1","#018571"],
+  lst:["#313695","#74add1","#ffffbf","#f46d43","#a50026"]};
+const RNG={et:[0,5,"mm/j"],ef:[0,1,""],ndvi:[0,0.9,""],lst:[22,45,"°C"]};
+const NOMS={et:"ET réelle journalière",ef:"Fraction évaporative",ndvi:"NDVI",lst:"Température de surface"};
+let D=null,V=null,st={mode:"date",v:"et",sel:null};const cache=new Map();
+const tip=document.getElementById("tip");
+const $=id=>document.getElementById(id);
+const fr=(x,n=2)=>x==null||isNaN(x)?"–":Number(x).toLocaleString("fr-FR",{minimumFractionDigits:n,maximumFractionDigits:n});
+function showTip(e,h){tip.innerHTML=h;tip.hidden=false;tip.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-270))+"px";tip.style.top=(e.clientY+14)+"px";}
+function hideTip(){tip.hidden=true;}
+function el(t,a,p){const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(p)p.appendChild(n);return n;}
+function hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));}
+function ramp(p,t){t=Math.max(0,Math.min(1,t));const n=p.length-1,i=Math.min(n-1,Math.floor(t*n)),f=t*n-i,a=hex(p[i]),b=hex(p[i+1]);return a.map((v,k)=>Math.round(v+(b[k]-v)*f));}
+// cartes : 8 bits (255 = sans donnée) compressés en zlib puis base64
+async function dec(o){if(cache.has(o.b64))return cache.get(o.b64);
+  const bin=Uint8Array.from(atob(o.b64),c=>c.charCodeAt(0));
+  const buf=new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+  const v=new Float32Array(buf.length),k=(o.hi-o.lo)/254;
+  for(let i=0;i<buf.length;i++)v[i]=buf[i]===255?NaN:o.lo+buf[i]*k;cache.set(o.b64,v);return v;}
+async function current(){
+  if(st.mode==="date"){const c=D.cartes.find(c=>c.date===st.sel)||D.cartes[D.cartes.length-1];
+    return {vals:await dec(c[st.v]),titre:NOMS[st.v]+" · "+c.date};}
+  if(st.mode==="saison"){const s=D.saisons[st.sel];
+    return {vals:await dec(s.et),titre:"ET médiane · saison sèche "+(st.sel-1)+"–"+st.sel+" ("+s.n+" dates)"};}
+  const k=Object.keys(D.saisons);
+  return {vals:await dec(D.climatologie_saison_seche),titre:"ET médiane · saisons sèches "+(k[0]-1)+"–"+k[k.length-1]};
+}
+function varActive(){return st.mode==="date"?st.v:"et";}
+async function drawMap(){
+  const G={w:D.grille.nx,h:D.grille.ny},cv=$("map"),cur=await current(),v=varActive(),[lo,hi,u]=RNG[v];
+  cv.width=G.w;cv.height=G.h;const ctx=cv.getContext("2d"),im=ctx.createImageData(G.w,G.h);
+  for(let i=0;i<cur.vals.length;i++){const x=cur.vals[i];if(isNaN(x)){im.data[4*i+3]=0;continue;}
+    const c=ramp(PAL[v],(x-lo)/(hi-lo));im.data[4*i]=c[0];im.data[4*i+1]=c[1];im.data[4*i+2]=c[2];im.data[4*i+3]=255;}
+  ctx.putImageData(im,0,0);
+  const t=D.grille.t;ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue("--ink");ctx.lineWidth=Math.max(1,G.w/300);
+  const ring=r=>{ctx.beginPath();r.forEach((p,k)=>{const X=(p[0]-t[1])/t[0],Y=(p[1]-t[2])/t[3];k?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});ctx.closePath();ctx.stroke();};
+  const C=D.contour_utm;(typeof C[0][0][0]==="number"?[C]:C).forEach(poly=>poly.forEach(ring));
+  $("mapTitle").textContent=cur.titre;
+  const dg=v==="et"||v==="lst"?0:1;
+  $("mapLegend").innerHTML=`<div class="ramp"><div class="bar" style="background:linear-gradient(90deg,${PAL[v].join(",")})"></div><div class="ticks"><span>${fr(lo,dg)}</span><span>${fr((lo+hi)/2,1)}</span><span>${fr(hi,dg)} ${u}</span></div></div>`;
+  cv.onmousemove=e=>{const r=cv.getBoundingClientRect(),j=Math.floor((e.clientX-r.left)/r.width*G.w),i=Math.floor((e.clientY-r.top)/r.height*G.h),x=cur.vals[i*G.w+j];
+    if(x===undefined||isNaN(x)){hideTip();return;}showTip(e,`${NOMS[v]} : <b>${fr(x,v==="lst"?1:2)}</b> ${u}`);};
+  cv.onmouseleave=hideTip;
+}
+function verdict(){
+  const d=D.derniere;if(!d){$("verdict").innerHTML="";return;}
+  const r=d.et_moy/d.eto;
+  const pill=r<0.5?'<span class="pill bad">Fort déficit d\'eau</span>':r<0.75?'<span class="pill warn">Déficit d\'eau modéré</span>':'<span class="pill good">Proche du potentiel</span>';
+  $("verdict").innerHTML=`
+  <div class="tile"><span class="eyebrow">Dernière date Landsat</span><span class="big num">${d.date}</span><span class="small">${d.capteur} · ${fr(d.clair*100,0)} % de la région dégagée</span></div>
+  <div class="tile"><span class="eyebrow">ET moyenne</span><span class="big num">${fr(d.et_moy)} mm/j</span><span class="small">10–90 % des pixels : ${fr(d.et_p10,1)}–${fr(d.et_p90,1)} mm/j</span></div>
+  <div class="tile"><span class="eyebrow">ET / ETo</span><span class="big num">${fr(r)}</span>${pill}<span class="small">ETo FAO-56 du jour : ${fr(d.eto)} mm/j</span></div>
+  <div class="tile"><span class="eyebrow">Fraction évaporative</span><span class="big num">${fr(d.ef_moy)}</span><span class="small">NDVI ${fr(d.ndvi_moy)} · LST ${fr(d.lst_moy-273.15,1)} °C</span></div>`;
+}
+function serie(){
+  const S=D.serie,box=$("serieChart");box.innerHTML="";const W=980,H=300,m={l:46,r:12,t:12,b:30};
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Série de l'ET moyenne"},box);
+  const t0=Date.parse(S[0].date.slice(0,4)+"-01-01"),t1=Date.parse(S[S.length-1].date)+864e5*30;
+  const X=d=>m.l+(Date.parse(d)-t0)/(t1-t0)*(W-m.l-m.r),Y=v=>H-m.b-Math.min(v,7)/7*(H-m.t-m.b);
+  const ink=getComputedStyle(document.body).getPropertyValue("--muted");
+  for(let v=0;v<=7;v++){el("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:"var(--line)"},svg);el("text",{x:m.l-8,y:Y(v)+4,"text-anchor":"end","font-size":11,fill:ink},svg).textContent=v;}
+  for(let a=new Date(t0).getFullYear();a<=new Date(t1).getFullYear();a++){const x=X(a+"-07-01");if(x>W-m.r)continue;el("text",{x,y:H-10,"text-anchor":"middle","font-size":11,fill:ink},svg).textContent=a;}
+  el("text",{x:12,y:H/2,transform:`rotate(-90 12 ${H/2})`,"text-anchor":"middle","font-size":11,fill:ink},svg).textContent="mm/j";
+  S.forEach(s=>{const x=X(s.date);el("line",{x1:x,x2:x,y1:Y(s.et_p10),y2:Y(s.et_p90),stroke:"var(--paddy)","stroke-opacity":.35,"stroke-width":2},svg);
+    el("path",{d:`M${x-3},${Y(s.eto)-3}l6,6m0,-6l-6,6`,stroke:"var(--laterite)","stroke-width":1.4,fill:"none"},svg);
+    const c=el("circle",{cx:x,cy:Y(s.et_moy),r:3.6,fill:"var(--paddy)",tabindex:0},svg);
+    c.onmousemove=e=>showTip(e,`<b>${s.date}</b><br>ET ${fr(s.et_moy)} mm/j (ETo ${fr(s.eto)})<br>${fr(s.clair*100,0)} % dégagé`);c.onmouseleave=hideTip;
+    c.onclick=()=>{if(D.cartes.some(k=>k.date===s.date)){st.mode="date";st.sel=s.date;$("modeSel").value="date";fill();render();}};});
+  $("serieLegend").innerHTML='<span><i style="background:var(--paddy)"></i>ET SEBAL moyenne (trait : 10–90 %)</span><span><i style="background:var(--laterite)"></i>ETo FAO-56</span>';
+}
+function tables(){
+  const S=D.saisons;$("saisonTbl").innerHTML="<thead><tr><th>Saison sèche</th><th>Dates</th><th>ET médiane (mm/j)</th></tr></thead><tbody>"+
+    Object.entries(S).reverse().map(([k,s])=>`<tr><td>${k-1}–${k}</td><td>${s.n}</td><td>${fr(s.moy)}<span class="bar" style="width:${Math.round(s.moy*24)}px"></span></td></tr>`).join("")+"</tbody>";
+  const M=D.climatologie_mois,nm=["","janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+  $("moisTbl").innerHTML="<thead><tr><th>Mois</th><th>Dates</th><th>ET moyenne (mm/j)</th></tr></thead><tbody>"+
+    [11,12,1,2,3,4,5,6,7,8,9,10].map(m=>{const r=M[m];return `<tr><td>${nm[m]}</td><td>${r?r.n:0}</td><td>${r?fr(r.moy):"–"}</td></tr>`;}).join("")+"</tbody>";
+  if(V&&V.wapor&&V.wapor.pixels){const p=V.wapor.pixels,r=V.wapor.moyennes_region;
+    $("valBox").innerHTML=`<p class="muted small">ET SEBAL moyennée sur les pixels de 300 m de WaPOR v3 (ET réelle + interception, moyenne de la décade qui contient la date). WaPOR est un autre modèle (ETLook), pas une mesure : les écarts sont des désaccords entre modèles.</p>
+    <table><thead><tr><th>Comparaison</th><th>n</th><th>r</th><th>Biais</th><th>RMSE</th></tr></thead><tbody>
+    <tr><td>Pixels 300 m, toutes dates</td><td>${p.n.toLocaleString("fr-FR")}</td><td>${fr(p.r)}</td><td>${fr(p.biais)}</td><td>${fr(p.rmse)}</td></tr>
+    <tr><td>Moyennes régionales par date</td><td>${r.n}</td><td>${fr(r.r)}</td><td>${fr(r.biais)}</td><td>${fr(r.rmse)}</td></tr></tbody></table>
+    <p class="muted small">Biais et RMSE en mm/j (SEBAL − WaPOR). Corrélation médiane date par date : ${fr(V.wapor.r_median_par_date)}. Détails : <a href="https://github.com/vamihermann17-pixel/sebal-marahoue/blob/main/VALIDATION.md">VALIDATION.md</a>.</p>`;}
+}
+function fill(){
+  const s=$("dateSel");
+  if(st.mode==="date"){s.innerHTML=D.cartes.map(c=>`<option>${c.date}</option>`).reverse().join("");s.value=st.sel||D.cartes[D.cartes.length-1].date;}
+  else if(st.mode==="saison"){const k=Object.keys(D.saisons);s.innerHTML=k.map(x=>`<option value="${x}">${x-1}–${x}</option>`).reverse().join("");s.value=D.saisons[st.sel]?st.sel:k[k.length-1];}
+  $("dateCtl").hidden=st.mode==="clim";$("varCtl").hidden=st.mode!=="date";
+  st.sel=s.value;
+}
+function render(){drawMap();document.querySelectorAll("#varSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===st.v));}
+$("modeSel").onchange=e=>{st.mode=e.target.value;st.sel=null;fill();render();};
+$("dateSel").onchange=e=>{st.sel=e.target.value;render();};
+document.querySelectorAll("#varSeg button").forEach(b=>b.onclick=()=>{st.v=b.dataset.k;render();});
+Promise.all([fetch("sebal_marahoue.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}),
+  fetch("validation_resume.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,v])=>{
+  D=d;V=v;$("etat").hidden=true;$("app").hidden=false;
+  $("srcInfo").textContent=`${d.nb_dates.ok} dates exploitables sur ${d.nb_dates.total} · calcul ${d.genere}`;
+  fill();verdict();serie();tables();render();
+}).catch(e=>{$("etat").innerHTML='<span class="err">Données indisponibles ('+e.message+').</span>';});
+</script>
+</body>
+</html>

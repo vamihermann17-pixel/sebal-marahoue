@@ -1,0 +1,112 @@
+{
+ "dates": [
+  "2013-04-04",
+  "2015-01-16",
+  "2017-01-05",
+  "2018-12-10",
+  "2020-02-15",
+  "2022-03-08",
+  "2023-01-30",
+  "2024-11-16",
+  "2025-04-25",
+  "2026-06-23"
+ ],
+ "variantes": {
+  "base": {
+   "ecart_rel_moy_pct": 0.0,
+   "ecart_rel_abs_max_pct": 0.0,
+   "rmsd_mm_j": 0.0,
+   "n": 10
+  },
+  "froid_ndvi_p90": {
+   "ecart_rel_moy_pct": 0.42,
+   "ecart_rel_abs_max_pct": 1.28,
+   "rmsd_mm_j": 0.021,
+   "n": 10
+  },
+  "froid_ndvi_p98": {
+   "ecart_rel_moy_pct": -0.04,
+   "ecart_rel_abs_max_pct": 3.34,
+   "rmsd_mm_j": 0.039,
+   "n": 10
+  },
+  "froid_ts_p10": {
+   "ecart_rel_moy_pct": -2.04,
+   "ecart_rel_abs_max_pct": 2.91,
+   "rmsd_mm_j": 0.075,
+   "n": 10
+  },
+  "froid_ts_p30": {
+   "ecart_rel_moy_pct": 1.51,
+   "ecart_rel_abs_max_pct": 2.56,
+   "rmsd_mm_j": 0.056,
+   "n": 10
+  },
+  "chaud_ndvi_p5": {
+   "ecart_rel_moy_pct": 2.72,
+   "ecart_rel_abs_max_pct": 3.93,
+   "rmsd_mm_j": 0.134,
+   "n": 10
+  },
+  "chaud_ndvi_p20": {
+   "ecart_rel_moy_pct": -3.83,
+   "ecart_rel_abs_max_pct": 5.61,
+   "rmsd_mm_j": 0.185,
+   "n": 10
+  },
+  "chaud_ts_p70": {
+   "ecart_rel_moy_pct": -2.6,
+   "ecart_rel_abs_max_pct": 4.18,
+   "rmsd_mm_j": 0.126,
+   "n": 10
+  },
+  "chaud_ts_p90": {
+   "ecart_rel_moy_pct": 3.19,
+   "ecart_rel_abs_max_pct": 4.82,
+   "rmsd_mm_j": 0.156,
+   "n": 10
+  },
+  "vent_-30%": {
+   "ecart_rel_moy_pct": 2.49,
+   "ecart_rel_abs_max_pct": 3.09,
+   "rmsd_mm_j": 0.101,
+   "n": 10
+  },
+  "vent_+30%": {
+   "ecart_rel_moy_pct": -1.78,
+   "ecart_rel_abs_max_pct": 2.31,
+   "rmsd_mm_j": 0.071,
+   "n": 10
+  },
+  "rs_inst_-10%": {
+   "ecart_rel_moy_pct": -0.01,
+   "ecart_rel_abs_max_pct": 0.14,
+   "rmsd_mm_j": 0.004,
+   "n": 10
+  },
+  "rs_inst_+10%": {
+   "ecart_rel_moy_pct": 0.03,
+   "ecart_rel_abs_max_pct": 0.13,
+   "rmsd_mm_j": 0.003,
+   "n": 10
+  },
+  "rs_inst_power": {
+   "ecart_rel_moy_pct": 0.07,
+   "ecart_rel_abs_max_pct": 0.54,
+   "rmsd_mm_j": 0.011,
+   "n": 10
+  },
+  "ta_-2K": {
+   "ecart_rel_moy_pct": -0.91,
+   "ecart_rel_abs_max_pct": 3.19,
+   "rmsd_mm_j": 0.034,
+   "n": 10
+  },
+  "ta_+2K": {
+   "ecart_rel_moy_pct": 3.08,
+   "ecart_rel_abs_max_pct": 10.82,
+   "rmsd_mm_j": 0.118,
+   "n": 10
+  }
+ }
+}
